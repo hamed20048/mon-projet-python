@@ -1,0 +1,46 @@
+# scripts/clim-agent.service
+# ===========================
+# Service systemd pour lancement automatique sur Raspberry Pi.
+#
+# Installation :
+#   sudo cp scripts/clim-agent.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable clim-agent
+#   sudo systemctl start clim-agent
+#
+# Logs :
+#   sudo journalctl -u clim-agent -f
+#
+# Statut :
+#   sudo systemctl status clim-agent
+
+[Unit]
+Description=CLIM-AI — Agent de climatisation intelligente
+Documentation=https://github.com/votre-repo/cabinet-clim-agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+# 🔧 REMPLACER : adapter le chemin selon votre installation
+WorkingDirectory=/home/pi/cabinet_clim_agent
+ExecStart=/home/pi/cabinet_clim_agent/venv/bin/python main.py --mode=edge
+Restart=always
+RestartSec=30s
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=clim-agent
+
+# Variables d'environnement
+EnvironmentFile=/home/pi/cabinet_clim_agent/.env
+
+# Limites ressources (Raspberry Pi)
+MemoryMax=400M
+CPUQuota=60%
+
+# Watchdog systemd (redémarrage si le process se bloque)
+WatchdogSec=300
+
+[Install]
+WantedBy=multi-user.target

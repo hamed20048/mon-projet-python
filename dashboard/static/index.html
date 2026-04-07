@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CLIM-AI — Cabinet Médical Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #f5f5f0;
+      --card:     #ffffff;
+      --border:   #e0ddd5;
+      --text:     #1a1a18;
+      --muted:    #6b6b65;
+      --blue:     #1a5fa8;
+      --green:    #2a7a3b;
+      --amber:    #b56b0a;
+      --red:      #b52a2a;
+      --teal:     #0f6e56;
+      --radius:   12px;
+      --shadow:   0 1px 4px rgba(0,0,0,.08);
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    header h1 { font-size: 16px; font-weight: 600; }
+    header h1 span { color: var(--blue); }
+    #status-badge {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+      background: #e8f5e9;
+      color: var(--green);
+    }
+    #status-badge.degraded { background: #fff3e0; color: var(--amber); }
+    #status-badge.offline  { background: #ffebee; color: var(--red); }
+
+    /* ── Layout ── */
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      gap: 14px;
+    }
+    .full  { grid-column: 1 / -1; }
+    .half  { grid-column: span 2; }
+    .third { grid-column: span 1; }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      box-shadow: var(--shadow);
+    }
+    .card-title {
+      font-size: 11px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    /* ── KPI Cards ── */
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 600;
+      line-height: 1.1;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .kpi-delta { font-size: 12px; color: var(--green); }
+
+    /* ── Zone Cards ── */
+    .zones-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .zone-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: var(--bg);
+    }
+    .zone-name { font-weight: 600; font-size: 13px; margin-bottom: 8px; }
+    .zone-temp {
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1;
+      margin: 6px 0;
+    }
+    .zone-meta { font-size: 12px; color: var(--muted); }
+    .mode-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-top: 6px;
+    }
+    .mode-COOL { background: #e3f2fd; color: #1565c0; }
+    .mode-ECO  { background: #e8f5e9; color: #2e7d32; }
+    .mode-OFF  { background: #f5f5f5; color: #757575; }
+
+    /* ── Progress bar ── */
+    .power-bar-wrap {
+      margin-top: 8px;
+      height: 6px;
+      background: #e8e8e4;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .power-bar-fill {
+      height: 100%;
+      background: var(--blue);
+      border-radius: 3px;
+      transition: width .5s ease;
+    }
+    .power-bar-fill.eco  { background: var(--green); }
+    .power-bar-fill.off  { background: #bbb; }
+
+    /* ── Resume & log ── */
+    #resume-text {
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1.5;
+    }
+    #next-event {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    /* ── Scores ── */
+    .score-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .score-label { font-size: 12px; color: var(--muted); width: 90px; flex-shrink: 0; }
+    .score-bar-wrap {
+      flex: 1;
+      height: 8px;
+      background: #e8e8e4;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .score-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width .5s ease;
+    }
+    .score-bar-fill.comfort { background: var(--teal); }
+    .score-bar-fill.global  { background: var(--blue); }
+    .score-val { font-size: 12px; font-weight: 600; width: 36px; text-align: right; }
+
+    /* ── Schedule ── */
+    #schedule-info {
+      font-size: 14px;
+      font-weight: 500;
+    }
+    #schedule-desc { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    /* ── Boutons ── */
+    .btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      font-size: 13px;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .btn:hover { background: var(--bg); }
+    .btn-danger { border-color: var(--red); color: var(--red); }
+    .btn-primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .btn-primary:hover { background: #1450a0; }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+    /* ── Timestamp ── */
+    #last-update {
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 12px;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      main { grid-template-columns: 1fr 1fr; }
+      .half, .third { grid-column: span 2; }
+      .zones-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>CLIM<span>-AI</span> — Cabinet Médical</h1>
+  <div id="status-badge">⬤ Chargement...</div>
+</header>
+
+<main>
+
+  <!-- KPI Row -->
+  <div class="card third" id="kpi-economie">
+    <div class="card-title">Économie aujourd'hui</div>
+    <div class="kpi-value" id="kpi-eco-val">—</div>
+    <div class="kpi-label" id="kpi-eco-label">vs système classique</div>
+  </div>
+  <div class="card third" id="kpi-cout">
+    <div class="card-title">Coût heure actuelle</div>
+    <div class="kpi-value" id="kpi-cout-val">—</div>
+    <div class="kpi-label" id="kpi-tarif">—</div>
+  </div>
+  <div class="card third">
+    <div class="card-title">Score de confort</div>
+    <div class="kpi-value" id="kpi-confort">—</div>
+    <div class="kpi-label">0 = mauvais | 1 = parfait</div>
+  </div>
+  <div class="card third">
+    <div class="card-title">Cycles aujourd'hui</div>
+    <div class="kpi-value" id="kpi-cycles">—</div>
+    <div class="kpi-label">décisions prises</div>
+  </div>
+
+  <!-- Résumé -->
+  <div class="card half">
+    <div class="card-title">Dernière décision</div>
+    <div id="resume-text">Chargement...</div>
+    <div id="next-event"></div>
+  </div>
+
+  <!-- Planning -->
+  <div class="card half">
+    <div class="card-title">Planning cabinet</div>
+    <div id="schedule-info">—</div>
+    <div id="schedule-desc"></div>
+    <div class="btn-row">
+      <button class="btn btn-danger" onclick="setOverride(true)">⏸ Pause agent (30 min)</button>
+      <button class="btn"           onclick="setOverride(false)">▶ Reprendre agent</button>
+    </div>
+  </div>
+
+  <!-- Zones -->
+  <div class="card full">
+    <div class="card-title">État des zones</div>
+    <div class="zones-grid" id="zones-grid">
+      <div class="zone-card">Chargement des zones...</div>
+    </div>
+  </div>
+
+  <!-- Scores -->
+  <div class="card half">
+    <div class="card-title">Scores de performance</div>
+    <div class="score-row">
+      <span class="score-label">Confort</span>
+      <div class="score-bar-wrap"><div class="score-bar-fill comfort" id="bar-confort" style="width:0%"></div></div>
+      <span class="score-val" id="val-confort">—</span>
+    </div>
+    <div class="score-row">
+      <span class="score-label">Global</span>
+      <div class="score-bar-wrap"><div class="score-bar-fill global" id="bar-global" style="width:0%"></div></div>
+      <span class="score-val" id="val-global">—</span>
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div class="card half">
+    <div class="card-title">Actions</div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="triggerLearning()">🧠 Lancer apprentissage</button>
+      <button class="btn" onclick="window.open('/docs','_blank')">📖 API Swagger</button>
+      <button class="btn" onclick="window.open('/report/monthly','_blank')">📊 Rapport mensuel</button>
+      <button class="btn" onclick="window.open('/report/csv/decisions','_blank')">⬇ Export CSV</button>
+    </div>
+    <div id="action-result" style="font-size:12px;color:var(--green);margin-top:8px;"></div>
+  </div>
+
+</main>
+
+<div id="last-update">Mise à jour automatique toutes les 30 secondes</div>
+
+<script>
+const API = '';   // même origine
+
+async function fetchJSON(url) {
+  try {
+    const r = await fetch(API + url);
+    return await r.json();
+  } catch (e) {
+    return null;
+  }
+}
+
+function fmt(n, dec=2) {
+  if (n == null || n === undefined) return '—';
+  return Number(n).toFixed(dec);
+}
+
+function modeClass(mode) {
+  return 'mode-' + (mode || 'OFF');
+}
+
+function powerFillClass(mode) {
+  if (mode === 'OFF') return 'off';
+  if (mode === 'ECO') return 'eco';
+  return '';
+}
+
+async function refresh() {
+  // ── Status complet ───────────────────────────────────────────────
+  const status = await fetchJSON('/status');
+  const badge  = document.getElementById('status-badge');
+
+  if (!status) {
+    badge.textContent = '● Hors ligne';
+    badge.className   = 'offline';
+    return;
+  }
+
+  const running = status.running;
+  badge.textContent = running ? '⬤ Agent actif' : '⬤ Agent arrêté';
+  badge.className   = running ? '' : 'degraded';
+
+  const ui = status.ui_state || {};
+
+  // ── Résumé ───────────────────────────────────────────────────────
+  document.getElementById('resume-text').textContent =
+    ui.resume || 'En attente de décision...';
+  document.getElementById('next-event').textContent  =
+    ui.prochain_evenement ? '→ ' + ui.prochain_evenement : '';
+
+  // ── Scores ───────────────────────────────────────────────────────
+  const confort = ui.score_confort || 0;
+  const global_ = ui.score_global  || 0;
+  document.getElementById('bar-confort').style.width = (confort * 100) + '%';
+  document.getElementById('bar-global').style.width  = (global_ * 100) + '%';
+  document.getElementById('val-confort').textContent = fmt(confort);
+  document.getElementById('val-global').textContent  = fmt(global_);
+  document.getElementById('kpi-confort').textContent = fmt(confort);
+
+  // ── Cycles ───────────────────────────────────────────────────────
+  document.getElementById('kpi-cycles').textContent = status.cycle_count || '0';
+
+  // ── Tarif ────────────────────────────────────────────────────────
+  const tarif = ui.tarif_actuel || {};
+  document.getElementById('kpi-cout-val').textContent =
+    fmt(ui.cout_heure_tnd, 3) + ' TND/h';
+  document.getElementById('kpi-tarif').textContent =
+    tarif.nom || '—';
+
+  // ── Zones ────────────────────────────────────────────────────────
+  const zones = ui.zones || {};
+  const grid  = document.getElementById('zones-grid');
+  if (Object.keys(zones).length > 0) {
+    grid.innerHTML = Object.values(zones).map(z => `
+      <div class="zone-card">
+        <div class="zone-name">${z.nom || z.zone_id}</div>
+        <div class="zone-temp">${fmt(z.temperature, 1)}°C</div>
+        <div class="zone-meta">
+          💧 ${fmt(z.humidite, 0)}% &nbsp; 👤 ${z.personnes || 0} pers.
+        </div>
+        <span class="mode-badge ${modeClass(z.mode)}">${z.mode || 'OFF'}</span>
+        <div class="power-bar-wrap" title="${z.puissance_pct || 0}%">
+          <div class="power-bar-fill ${powerFillClass(z.mode)}"
+               style="width:${z.puissance_pct || 0}%"></div>
+        </div>
+        <div class="zone-meta" style="margin-top:4px">${z.puissance_pct || 0}% — ${z.justification || ''}</div>
+      </div>`
+    ).join('');
+  }
+
+  // ── KPI Économie (depuis /stats/kpi) ─────────────────────────────
+  const kpi = await fetchJSON('/stats/kpi');
+  if (kpi) {
+    document.getElementById('kpi-eco-val').textContent =
+      fmt(kpi.economie_pct_aujourd_hui, 1) + '%';
+  }
+
+  // ── Planning ─────────────────────────────────────────────────────
+  const sched = await fetchJSON('/schedule/now');
+  if (sched) {
+    const p = sched.periode_actuelle || {};
+    document.getElementById('schedule-info').textContent =
+      `${sched.jour_semaine} ${sched.heure_actuelle} | `  +
+      `${sched.heure_ouverture} → ${sched.heure_fermeture}`;
+    document.getElementById('schedule-desc').textContent =
+      p.description || '';
+  }
+
+  // ── Timestamp ────────────────────────────────────────────────────
+  document.getElementById('last-update').textContent =
+    'Mis à jour le ' + new Date().toLocaleTimeString('fr-FR');
+}
+
+async function setOverride(actif) {
+  const btn = event.target;
+  btn.disabled = true;
+  try {
+    await fetch(API + '/manual/override', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ actif, duree_min: 30, raison: 'Dashboard web' }),
+    });
+    document.getElementById('action-result').textContent =
+      actif ? '⏸ Agent mis en pause 30 min' : '▶ Agent repris';
+    setTimeout(() => { document.getElementById('action-result').textContent = ''; }, 4000);
+    await refresh();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function triggerLearning() {
+  const result = document.getElementById('action-result');
+  result.textContent = '🧠 Apprentissage en cours...';
+  try {
+    const r = await fetchJSON('/learning/trigger');
+    result.textContent = r
+      ? `✅ ${r.patterns_mis_a_jour || 0} patterns mis à jour`
+      : '✅ Apprentissage terminé';
+    setTimeout(() => { result.textContent = ''; }, 6000);
+  } catch {
+    result.textContent = '❌ Erreur apprentissage';
+  }
+}
+
+// Démarrage et rafraîchissement
+refresh();
+setInterval(refresh, 30000);
+</script>
+</body>
+</html>

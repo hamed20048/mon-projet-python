@@ -1,0 +1,32 @@
+# requirements.txt
+# Agent de climatisation intelligente — Cabinet médical
+# Installer : pip install -r requirements.txt
+
+# ── LLM ──────────────────────────────────────────────
+anthropic>=0.25.0
+
+# ── API Dashboard ─────────────────────────────────────
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+
+# ── Configuration ─────────────────────────────────────
+python-dotenv>=1.0.0
+
+# ── Réseau / Météo ────────────────────────────────────
+requests>=2.31.0
+aiohttp>=3.9.0
+
+# ── Base de données ───────────────────────────────────
+# sqlite3 est inclus dans Python standard
+
+# ── Utilitaires ───────────────────────────────────────
+schedule>=1.2.0
+
+# ══════════════════════════════════════════════════════
+# 🔧 DÉCOMMENTER pour le vrai Raspberry Pi (Edge)
+# ══════════════════════════════════════════════════════
+# RPi.GPIO>=0.7.1
+# adafruit-circuitpython-dht>=3.7.8
+# adafruit-blinka>=8.30.0
+# paho-mqtt>=1.6.1
+# spidev>=3.6
